@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מנתח תלושי שכר - Azure Document Intelligence</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            background: #f0f4ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.dragover {
+            background: #e0e7ff;
+            border-color: #764ba2;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 10px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 10px;
+            font-size: 1.2em;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .field {
+            background: #f8f9ff;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            border-right: 4px solid #667eea;
+        }
+
+        .field-label {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .field-value {
+            font-size: 1.3em;
+            color: #333;
+        }
+
+        .field-empty {
+            color: #999;
+            font-style: italic;
+        }
+
+        .confidence {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            background: #e0e7ff;
+            border-radius: 10px;
+        }
+
+        .confidence-bar {
+            height: 20px;
+            background: #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 1s;
+        }
+
+        .error {
+            background: #fee;
+            color: #c00;
+            padding: 15px;
+            border-radius: 10px;
+            border-right: 4px solid #c00;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .success-animation {
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .file-info {
+            text-align: center;
+            color: #666;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧾 מנתח תלושי שכר</h1>
+        <p class="subtitle">מופעל על ידי Azure Document Intelligence</p>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📄</div>
+            <h3>גרור קובץ לכאן או לחץ לבחירה</h3>
+            <p style="color: #999; margin-top: 10px;">PDF, JPG, PNG (עד 10MB)</p>
+            <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.tiff">
+        </div>
+
+        <div class="file-info" id="fileInfo"></div>
+
+        <button id="analyzeBtn" disabled>🔍 נתח תלוש</button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>מנתח את התלוש... אנא המתן</p>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="results" id="results">
+            <h2 style="text-align: center; color: #667eea; margin-bottom: 20px;">📊 תוצאות הניתוח</h2>
+            
+            <div class="field">
+                <div class="field-label">💰 שכר נטו</div>
+                <div class="field-value" id="netSalary">-</div>
+            </div>
+
+            <div class="field">
+                <div class="field-label">👨‍👩‍👧‍👦 מצב משפחתי</div>
+                <div class="field-value" id="familyStatus">-</div>
+            </div>
+
+            <div class="field">
+                <div class="field-label">👶 מספר ילדים</div>
+                <div class="field-value" id="children">-</div>
+            </div>
+
+            <div class="field">
+                <div class="field-label">🏦 ברוטו לפנסיה</div>
+                <div class="field-value" id="pensionGross">-</div>
+            </div>
+
+            <div class="field">
+                <div class="field-label">⏱️ ותק בעבודה</div>
+                <div class="field-value" id="seniority">-</div>
+            </div>
+
+            <div class="field">
+                <div class="field-label">🆔 מספר זהות</div>
+                <div class="field-value" id="idNumber">-</div>
+            </div>
+
+            <div class="field">
+                <div class="field-label">📅 חודש</div>
+                <div class="field-value" id="month">-</div>
+            </div>
+
+            <div class="confidence">
+                <strong>רמת דיוק הזיהוי:</strong>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+                </div>
+                <div id="confidenceText" style="margin-top: 5px; font-size: 1.2em; font-weight: bold;"></div>
+            </div>
+
+            <div style="margin-top: 20px; text-align: center;">
+                <button onclick="toggleRawText()" style="background: #28a745; padding: 10px 20px; border-radius: 8px;">
+                    📝 הצג טקסט גולמי שזוהה
+                </button>
+            </div>
+
+            <div id="rawTextContainer" style="display: none; margin-top: 20px; background: #f8f9fa; padding: 20px; border-radius: 10px; direction: ltr;">
+                <h3 style="text-align: center; direction: rtl; color: #667eea;">טקסט גולמי שזוהה על ידי Azure</h3>
+                <pre id="rawText" style="white-space: pre-wrap; font-family: 'Courier New', monospace; font-size: 0.9em; max-height: 400px; overflow-y: auto; background: white; padding: 15px; border-radius: 5px;"></pre>
+                <div style="text-align: center; direction: rtl; margin-top: 10px; color: #666;">
+                    זוהו <strong id="kvPairsCount">0</strong> זוגות מפתח-ערך
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const results = document.getElementById('results');
+        
+        let selectedFile = null;
+
+        // אירועי Drag & Drop
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            selectedFile = file;
+            fileInfo.textContent = `קובץ נבחר: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+            analyzeBtn.disabled = false;
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            // הסתר הודעות קודמות
+            error.style.display = 'none';
+            results.style.display = 'none';
+            loading.style.display = 'block';
+            analyzeBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayResults(data.data);
+                } else {
+                    showError(data.error || 'שגיאה לא צפויה');
+                }
+            } catch (err) {
+                showError('שגיאת תקשורת: ' + err.message);
+            } finally {
+                loading.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        });
+
+        function displayResults(data) {
+            // מילוי השדות
+            document.getElementById('netSalary').innerHTML = 
+                formatValue(data.netSalary, v => `${v.toLocaleString('he-IL')} ₪`);
+            document.getElementById('familyStatus').innerHTML = formatValue(data.familyStatus);
+            document.getElementById('children').innerHTML = formatValue(data.children);
+            document.getElementById('pensionGross').innerHTML = 
+                formatValue(data.pensionGross, v => `${v.toLocaleString('he-IL')} ₪`);
+            document.getElementById('seniority').innerHTML = 
+                formatValue(data.seniority, v => `${v} שנים`);
+            document.getElementById('idNumber').innerHTML = formatValue(data.idNumber);
+            document.getElementById('month').innerHTML = formatValue(data.month);
+
+            // רמת ביטחון
+            const confidence = Math.round(data.confidence * 100);
+            document.getElementById('confidenceFill').style.width = confidence + '%';
+            document.getElementById('confidenceText').textContent = confidence + '%';
+
+            // טקסט גולמי
+            if (data.additionalFields && data.additionalFields._rawText) {
+                document.getElementById('rawText').textContent = data.additionalFields._rawText;
+                document.getElementById('kvPairsCount').textContent = data.additionalFields._kvPairsCount || '0';
+            }
+
+            results.style.display = 'block';
+            results.classList.add('success-animation');
+        }
+
+        function toggleRawText() {
+            const container = document.getElementById('rawTextContainer');
+            container.style.display = container.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function formatValue(value, formatter) {
+            if (value === null || value === undefined || value === '') {
+                return '<span class="field-empty">לא זוהה</span>';
+            }
+            return formatter ? formatter(value) : value;
+        }
+
+        function showError(message) {
+            error.textContent = '❌ ' + message;
+            error.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
